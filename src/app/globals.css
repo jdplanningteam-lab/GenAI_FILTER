@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* GenAI 필터 V1.0 design tokens */
+  --or: #e84c30;
+  --or-lt: #fff3f0;
+  --or-dk: #c93d23;
+  --dark: #16162a;
+  --dark2: #1e1e35;
+  --dark3: #2a2a42;
+  --g50: #f9fafb;
+  --g100: #f3f4f6;
+  --g200: #e5e7eb;
+  --g300: #d1d5db;
+  --g400: #9ca3af;
+  --g500: #6b7280;
+  --g600: #4b5563;
+  --g700: #374151;
+  --g800: #1f2937;
+  --hh: 58px;
+  --lw: 210px;
+  --r: 6px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 14px;
+  color: var(--g800);
+  background: var(--g100);
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px }
+::-webkit-scrollbar-track { background: transparent }
+::-webkit-scrollbar-thumb { background: var(--g300); border-radius: 10px }
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "SF Mono", "Menlo", monospace;
+  --color-accent: var(--or);
+  --color-accent-light: var(--or-lt);
+  --color-accent-hover: var(--or-dk);
+  --color-bg: #ffffff;
+  --color-bg-page: var(--g100);
+  --color-border: var(--g200);
+  --color-text-primary: var(--g800);
+  --color-text-secondary: var(--g500);
+  --color-text-muted: var(--g400);
 }
