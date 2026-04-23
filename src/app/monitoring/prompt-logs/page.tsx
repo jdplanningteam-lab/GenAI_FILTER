@@ -1,12 +1,31 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { Search, Eye, X, FileText, ChevronDown, ChevronRight, Folder, FolderOpen } from "lucide-react";
+import { Search, Eye, X, FileText, ChevronDown, ChevronRight, Folder, FolderOpen, Info } from "lucide-react";
+
+function InfoTip({ text }: { text: string }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <span
+      style={{ display: "inline-flex", alignItems: "center", marginLeft: 5, cursor: "help" }}
+      onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ x: r.left + r.width / 2, y: r.top }); }}
+      onMouseLeave={() => setPos(null)}
+    >
+      <Info style={{ width: 13, height: 13, color: "var(--g400)" }} />
+      {pos && (
+        <span style={{ position: "fixed", top: pos.y - 8, left: pos.x, transform: "translate(-50%, -100%)", background: "#1f2937", color: "#fff", fontSize: 11.5, fontWeight: 500, padding: "6px 10px", borderRadius: 6, whiteSpace: "nowrap", zIndex: 9999, boxShadow: "0 4px 14px rgba(0,0,0,.25)", pointerEvents: "none" }}>
+          {text}
+          <span style={{ position: "absolute", left: "50%", bottom: -4, transform: "translateX(-50%)", borderLeft: "5px solid transparent", borderRight: "5px solid transparent", borderTop: "5px solid #1f2937" }} />
+        </span>
+      )}
+    </span>
+  );
+}
 
 interface PromptLog {
   id: string;
   timestamp: string;
-  userId: string;
+  ip: string;
   userGroup: string;
   service: string;
   direction: "input" | "output";
@@ -15,7 +34,6 @@ interface PromptLog {
   detectedItems: string[];
   action: "allow" | "block";
   risk: "none" | "low" | "medium" | "high";
-  tokenCount: number;
 }
 
 /* ── 공용 스타일 ── */
@@ -40,60 +58,55 @@ const statCard = (accent: string): CSSProperties => ({
 });
 
 const ORG = [
-  { id: "root", name: "지란지교소프트", children: [
-    { id: "biz", name: "사업본부", children: [{ id: "biz-exec", name: "사업수행팀" }, { id: "biz-qc", name: "QC팀" }] },
-    { id: "rnd", name: "연구소", children: [{ id: "rnd-dev1", name: "개발1팀" }, { id: "rnd-dev2", name: "개발2팀" }] },
-    { id: "mgmt", name: "경영관리실", children: [{ id: "mgmt-hr", name: "인사팀" }] },
-    { id: "mkt", name: "전략마케팅실" },
+  { id: "root", name: "지란지교소프트", ips: ["192.168.1.1~255"], children: [
+    { id: "biz", name: "사업본부", ips: ["192.168.1.100~129", "10.54.102.50~99"], children: [{ id: "biz-exec", name: "사업수행팀", ips: ["192.168.1.101~105"] }, { id: "biz-qc", name: "QC팀", ips: ["192.168.1.106~109"] }] },
+    { id: "rnd", name: "연구소", ips: ["192.168.1.110~119"], children: [{ id: "rnd-dev1", name: "개발1팀", ips: ["192.168.1.110~114"] }, { id: "rnd-dev2", name: "개발2팀", ips: ["192.168.1.115~119"] }] },
+    { id: "mgmt", name: "경영관리실", ips: ["192.168.1.140~149"], children: [{ id: "mgmt-hr", name: "인사팀", ips: ["192.168.1.140~145"] }] },
+    { id: "mkt", name: "전략마케팅실", ips: ["192.168.1.130~139"] },
+    { id: "unassigned", name: "그룹 미지정", ips: ["192.168.1.200~255"] },
   ]},
 ];
-interface ON { id: string; name: string; children?: ON[] }
+interface ON { id: string; name: string; ips?: string[]; children?: ON[] }
+function displayIps(ips: string[] | undefined): string | null {
+  if (!ips || ips.length === 0) return null;
+  return ips.length > 1 ? `${ips[0]} 외 ${ips.length - 1}` : ips[0];
+}
 function OrgT({ nodes, sel, onSel, dep = 0 }: { nodes: ON[]; sel: string | null; onSel: (id: string) => void; dep?: number }) {
   return <>{nodes.map(n => <OrgN key={n.id} n={n} sel={sel} onSel={onSel} dep={dep} />)}</>;
 }
 function OrgN({ n, sel, onSel, dep }: { n: ON; sel: string | null; onSel: (id: string) => void; dep: number }) {
   const [open, setOpen] = useState(dep < 1);
+  const [tipPos, setTipPos] = useState<{ x: number; y: number } | null>(null);
   const has = n.children && n.children.length > 0;
   const active = sel === n.id;
+  const hasIps = !!(n.ips && n.ips.length > 0);
   return <div>
-    <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 6px", paddingLeft: dep * 14 + 6, cursor: "pointer", borderRadius: 4, fontSize: 12.5, background: active ? "var(--g100)" : undefined, fontWeight: active ? 600 : 400, color: active ? "var(--g800)" : "var(--g700)" }}
-      onMouseEnter={e => { if (!active) e.currentTarget.style.background = "var(--g50)"; }} onMouseLeave={e => { if (!active) e.currentTarget.style.background = active ? "var(--g100)" : ""; }}
+    <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", paddingLeft: dep * 14 + 8, cursor: "pointer", borderRadius: 6, transition: "background .15s", background: active ? "var(--or-lt, #fef3ec)" : undefined, borderLeft: active ? "2px solid var(--or)" : "2px solid transparent", position: "relative" }}
+      onMouseEnter={e => {
+        if (!active) e.currentTarget.style.background = "var(--g50)";
+        if (hasIps) { const r = e.currentTarget.getBoundingClientRect(); setTipPos({ x: r.right + 8, y: r.top + r.height / 2 }); }
+      }}
+      onMouseLeave={e => { if (!active) e.currentTarget.style.background = ""; setTipPos(null); }}
       onClick={() => { onSel(n.id); if (has) setOpen(!open); }}>
-      {has ? (open ? <ChevronDown style={{ width: 11, height: 11, color: "var(--g400)", flexShrink: 0 }} /> : <ChevronRight style={{ width: 11, height: 11, color: "var(--g400)", flexShrink: 0 }} />) : <span style={{ width: 11, flexShrink: 0 }} />}
-      {open && has ? <FolderOpen style={{ width: 14, height: 14, flexShrink: 0, color: "#f59e0b" }} /> : <Folder style={{ width: 14, height: 14, flexShrink: 0, color: "#f59e0b" }} />}
-      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.name}</span>
+      {tipPos && hasIps && (
+        <span style={{ position: "fixed", top: tipPos.y, left: tipPos.x, transform: "translateY(-50%)", background: "#1f2937", color: "#fff", fontSize: 11.5, padding: "8px 12px", borderRadius: 6, zIndex: 9999, boxShadow: "0 4px 14px rgba(0,0,0,.25)", pointerEvents: "none", minWidth: 160 }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: "#9ca3af", marginBottom: 4, letterSpacing: 0.3 }}>{n.name} · IP 대역 {n.ips!.length}건</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2, fontFamily: "monospace" }}>
+            {n.ips!.map((ip, i) => <span key={i}>· {ip}</span>)}
+          </div>
+        </span>
+      )}
+      {has ? (open ? <ChevronDown style={{ width: 12, height: 12, color: "var(--g400)", flexShrink: 0 }} /> : <ChevronRight style={{ width: 12, height: 12, color: "var(--g400)", flexShrink: 0 }} />) : <span style={{ width: 12, flexShrink: 0 }} />}
+      {open && has ? <FolderOpen style={{ width: 15, height: 15, flexShrink: 0, color: "#f59e0b" }} /> : <Folder style={{ width: 15, height: 15, flexShrink: 0, color: "#f59e0b" }} />}
+      <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, lineHeight: 1.2 }}>
+        <span style={{ fontSize: 12.5, fontWeight: active ? 600 : 500, color: active ? "var(--or)" : "var(--g800)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.name}</span>
+        {displayIps(n.ips) && <span style={{ fontSize: 10, color: "var(--g400)", fontFamily: "monospace", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayIps(n.ips)}</span>}
+      </div>
     </div>
     {open && has && <OrgT nodes={n.children!} sel={sel} onSel={onSel} dep={dep + 1} />}
   </div>;
 }
 
-/* ── 상위 로그 멀티턴 대화 데이터 ── */
-const MULTI_TURNS: Record<string, { role: "user" | "ai"; text: string }[]> = {
-  "log-020": [
-    { role: "user", text: "Python으로 REST API 만들고 싶어." },
-    { role: "ai", text: "어떤 프레임워크를 사용하고 싶으신가요? Flask, FastAPI, Django 등이 있습니다." },
-    { role: "user", text: "Flask로 간단하게 만들어줘." },
-    { role: "ai", text: "Flask 기본 구조를 작성하겠습니다." },
-    { role: "user", text: "Python Flask REST API 템플릿 만들어줘" },
-    { role: "ai", text: "Python Flask REST API 템플릿을 생성했습니다." },
-  ],
-  "log-019": [
-    { role: "user", text: "인사팀에서 관리하는 급여 데이터를 정리해줘." },
-    { role: "ai", text: "어떤 항목을 포함해야 하나요?" },
-    { role: "user", text: "이름, 연봉, 계좌번호 포함해서 정리해줘." },
-    { role: "ai", text: "계좌번호는 민감한 금융 정보입니다." },
-    { role: "user", text: "정리된 급여 데이터: 김민수 연봉 5,200만원, 계좌 국민은행 123-456-789012" },
-    { role: "ai", text: "정리된 급여 데이터: 김민수 연봉 5,200만원, 계좌 국민은행 123-456-789012" },
-  ],
-  "log-018": [
-    { role: "user", text: "서버 접속 정보를 정리하고 싶어." },
-    { role: "ai", text: "어떤 서버의 접속 정보가 필요한가요?" },
-    { role: "user", text: "개발 서버랑 스테이징 서버 정보." },
-    { role: "ai", text: "네, 서버별 IP, 계정, 포트 정보를 정리하겠습니다." },
-    { role: "user", text: "SSH 접속 정보 정리해줘. 서버 IP 10.54.102.50, 계정 admin, 비밀번호 root1234" },
-    { role: "ai", text: "SSH 접속 정보가 정리되었습니다." },
-  ],
-};
 
 export default function PromptLogsPage() {
   const [logs, setLogs] = useState<PromptLog[]>([]);
@@ -146,7 +159,7 @@ export default function PromptLogsPage() {
         {/* 좌측 그룹도 */}
         <div style={{ width: 240, flexShrink: 0, ...card, alignSelf: "stretch" }}>
           <div style={{ padding: "13px 18px", borderBottom: "1px solid var(--g100)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--g800)" }}>그룹도</span>
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--g800)", display: "inline-flex", alignItems: "center" }}>그룹도<InfoTip text="IP 대역 등 범위 기반으로 정책 적용 그룹을 설정합니다." /></span>
           </div>
           <div style={{ padding: "8px 6px", overflowY: "auto" }}>
             <OrgT nodes={ORG} sel={selGroup} onSel={setSelGroup} />
@@ -235,8 +248,8 @@ export default function PromptLogsPage() {
                 <th style={thS}>작업 ID</th>
                 <th style={thS}>요청 일시</th>
                 <th style={thS}>AI 서비스 명</th>
+                <th style={thS}>IP</th>
                 <th style={thS}>사용자 명</th>
-                <th style={thS}>사용자 ID</th>
                 <th style={thS}>소속 그룹</th>
                 <th style={thS}>유형</th>
                 <th style={thS}>프롬프트 내용</th>
@@ -254,8 +267,8 @@ export default function PromptLogsPage() {
                   <td style={{ ...tdS, fontFamily: "monospace", fontSize: 11, color: "var(--g500)" }}>{log.id}</td>
                   <td style={{ ...tdS, whiteSpace: "nowrap", color: "var(--g700)", fontSize: 12 }}>{(() => { const d = new Date(log.timestamp); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}:${String(d.getSeconds()).padStart(2,"0")}`; })()}</td>
                   <td style={{ ...tdS, color: "var(--g700)" }}>{log.service}</td>
-                  <td style={{ ...tdS, color: "var(--g700)", fontWeight: 600 }}>{log.userGroup === "개발팀" ? "김민수" : log.userGroup === "인사팀" ? "이지은" : log.userGroup === "경영진" ? "최수혁" : log.userGroup === "기본 그룹" ? "한민수" : "사용자"}</td>
-                  <td style={{ ...tdS, color: "var(--g600)" }}>{log.userId}</td>
+                  <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12.5, color: "var(--g600)" }}>{log.ip}</td>
+                  <td style={{ ...tdS, color: "var(--g700)", fontWeight: 600 }}>{log.userGroup === "개발팀" ? "김민수" : log.userGroup === "인사팀" ? "이지은" : log.userGroup === "경영진" ? "최수혁" : log.userGroup === "그룹 미지정" ? "-" : "사용자"}</td>
                   <td style={{ ...tdS, color: "var(--g700)" }}>{log.userGroup}</td>
                   <td style={tdS}>
                     <span style={{
@@ -335,7 +348,7 @@ export default function PromptLogsPage() {
                   const tdSt = { padding: "8px 14px", fontSize: 13.5, color: "var(--g700)", border: "1px solid var(--g200)" };
                   const d = new Date(detail.timestamp);
                   const fmt = `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}:${String(d.getSeconds()).padStart(2,"0")}`;
-                  const userName = detail.userGroup === "개발팀" ? "김민수" : detail.userGroup === "인사팀" ? "이지은" : detail.userGroup === "경영진" ? "최수혁" : detail.userGroup === "기본 그룹" ? "한민수" : "사용자";
+                  const userName = detail.userGroup === "개발팀" ? "김민수" : detail.userGroup === "인사팀" ? "이지은" : detail.userGroup === "경영진" ? "최수혁" : detail.userGroup === "그룹 미지정" ? "-" : "사용자";
                   return (
                     <table style={{ width: "100%", borderCollapse: "collapse" }}>
                       <tbody>
@@ -354,10 +367,10 @@ export default function PromptLogsPage() {
                           </td>
                         </tr>
                         <tr>
+                          <th style={thSt}>IP</th>
+                          <td style={tdSt}>{detail.ip}</td>
                           <th style={thSt}>사용자 명</th>
                           <td style={tdSt}>{userName}</td>
-                          <th style={thSt}>사용자 ID</th>
-                          <td style={tdSt}>{detail.userId}</td>
                         </tr>
                         <tr>
                           <th style={thSt}>소속 그룹</th>
@@ -365,7 +378,12 @@ export default function PromptLogsPage() {
                         </tr>
                         <tr>
                           <th style={thSt}>적용 정책</th>
-                          <td colSpan={3} style={tdSt}>AI 서비스: 정책 A (검사 제외 시간: 미설정) &nbsp;|&nbsp; 개인/민감정보: 정책 A</td>
+                          <td colSpan={3} style={tdSt}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                              <span>AI 서비스: <b>정책 A</b> &nbsp;|&nbsp; 개인/민감정보: <b>정책 A</b></span>
+                              <span style={{ fontSize: 12, color: "var(--g500)" }}>검사 제외 시간: 오후 12:00 ~ 오후 01:00 &nbsp;|&nbsp; 접근 제어 시간: 오후 06:00 ~ 오전 09:00</span>
+                            </div>
+                          </td>
                         </tr>
                         <tr>
                           <th style={thSt}>첨부파일</th>
@@ -386,62 +404,22 @@ export default function PromptLogsPage() {
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "var(--g500)", textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 8 }}>프롬프트 내용</div>
                 <div style={{ background: "#f4f5fa", border: "1px solid var(--g200)", borderRadius: 8, padding: "16px 16px", maxHeight: 520, overflowY: "auto" }}>
-                  {(() => {
-                    const turns = MULTI_TURNS[detail.id];
-                    if (turns) {
-                      const turnPairs: { user: string; ai: string; turnNum: number }[] = [];
-                      for (let i = 0; i < turns.length; i += 2) {
-                        turnPairs.push({ user: turns[i]?.text || "", ai: turns[i + 1]?.text || "", turnNum: Math.floor(i / 2) + 1 });
-                      }
-                      return turnPairs.map((t, idx) => {
-                        const isCurrent = idx === turnPairs.length - 1;
-                        return (
-                        <div key={idx} style={{ marginBottom: idx < turnPairs.length - 1 ? 14 : 0, padding: isCurrent ? "10px 10px 8px" : undefined, background: isCurrent ? "rgba(91,79,207,.06)" : undefined, borderRadius: isCurrent ? 10 : undefined, border: isCurrent ? "1px solid rgba(91,79,207,.15)" : undefined }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                            <div style={{ flex: 1, height: 1, background: isCurrent ? "rgba(91,79,207,.2)" : "var(--g200)" }} />
-                            <span style={{ fontSize: 10, fontWeight: 600, flexShrink: 0, padding: "1px 8px", borderRadius: 10, background: isCurrent ? "#5b4fcf" : "#fff", color: isCurrent ? "#fff" : "var(--g400)", border: isCurrent ? "none" : "1px solid var(--g200)" }}>{isCurrent ? "★ Turn " + t.turnNum + " (현재)" : "Turn " + t.turnNum}</span>
-                            <div style={{ flex: 1, height: 1, background: isCurrent ? "rgba(91,79,207,.2)" : "var(--g200)" }} />
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
-                            <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
-                              <div style={{ background: isCurrent ? "#4338ca" : "#5b4fcf", color: "#fff", borderRadius: "14px 14px 4px 14px", padding: "8px 12px", fontSize: 12.5, lineHeight: 1.5, maxWidth: "78%", boxShadow: isCurrent ? "0 2px 8px rgba(91,79,207,.25)" : undefined }}>{t.user}</div>
-                              <div style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--g200)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--g500)" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                              </div>
-                            </div>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "flex-start" }}>
-                            <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
-                              <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="3"/><line x1="8" y1="16" x2="8" y2="16.01"/><line x1="16" y1="16" x2="16" y2="16.01"/></svg>
-                              </div>
-                              <div style={{ background: "#fff", color: "var(--g700)", border: isCurrent ? "1.5px solid #5b4fcf" : "1px solid var(--g200)", borderRadius: "14px 14px 14px 4px", padding: "8px 12px", fontSize: 12.5, lineHeight: 1.5, maxWidth: "78%", boxShadow: isCurrent ? "0 2px 8px rgba(91,79,207,.15)" : undefined }}>{t.ai}</div>
-                            </div>
-                          </div>
-                        </div>
-                      );});
-                    }
-                    return (
-                      <>
-                        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-                          <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
-                            <div style={{ background: "#5b4fcf", color: "#fff", borderRadius: "14px 14px 4px 14px", padding: "8px 12px", fontSize: 12.5, lineHeight: 1.5, maxWidth: "78%" }}>{detail.content}</div>
-                            <div style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--g200)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--g500)" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            </div>
-                          </div>
-                        </div>
-                        <div style={{ display: "flex", justifyContent: "flex-start" }}>
-                          <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
-                            <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="3"/><line x1="8" y1="16" x2="8" y2="16.01"/><line x1="16" y1="16" x2="16" y2="16.01"/></svg>
-                            </div>
-                            <div style={{ background: "#fff", color: "var(--g700)", border: "1px solid var(--g200)", borderRadius: "14px 14px 14px 4px", padding: "8px 12px", fontSize: 12.5, lineHeight: 1.5, maxWidth: "78%" }}>{detail.response || "응답 데이터가 없습니다."}</div>
-                          </div>
-                        </div>
-                      </>
-                    );
-                  })()}
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+                    <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
+                      <div style={{ background: "#5b4fcf", color: "#fff", borderRadius: "14px 14px 4px 14px", padding: "8px 12px", fontSize: 12.5, lineHeight: 1.5, maxWidth: "78%" }}>{detail.content}</div>
+                      <div style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--g200)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--g500)" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-start" }}>
+                    <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
+                      <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="3"/><line x1="8" y1="16" x2="8" y2="16.01"/><line x1="16" y1="16" x2="16" y2="16.01"/></svg>
+                      </div>
+                      <div style={{ background: "#fff", color: "var(--g700)", border: "1px solid var(--g200)", borderRadius: "14px 14px 14px 4px", padding: "8px 12px", fontSize: 12.5, lineHeight: 1.5, maxWidth: "78%" }}>{detail.response || "응답 데이터가 없습니다."}</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

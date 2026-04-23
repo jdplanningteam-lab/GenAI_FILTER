@@ -26,6 +26,14 @@ const SVC_LIST = [
   { id: "perplexity", name: "Perplexity", badge: "P", bg: "#7c3aed" },
 ];
 
+const SVC_SUPPORTED_FORMATS: Record<string, { document: string[]; image: string[]; data: string[] }> = {
+  chatgpt:    { document: ["pdf", "docx", "pptx", "xlsx", "txt", "md", "rtf"],         image: ["png", "jpg", "jpeg", "webp", "gif"],         data: ["csv", "json", "xml", "xlsx"] },
+  gemini:     { document: ["pdf", "docx", "pptx", "xlsx", "txt", "md", "rtf"],         image: ["png", "jpg", "jpeg", "webp", "gif", "heic"], data: ["csv", "json", "tsv"] },
+  claude:     { document: ["pdf", "docx", "pptx", "xlsx", "txt", "md", "rtf", "html"], image: ["png", "jpg", "jpeg", "webp", "gif"],         data: ["csv", "json", "xml"] },
+  copilot:    { document: ["pdf", "docx", "pptx", "xlsx", "txt", "md", "html", "rtf"], image: ["png", "jpg", "jpeg", "gif", "bmp", "tiff"],  data: ["csv", "xlsx", "tsv", "json", "xml"] },
+  perplexity: { document: ["pdf", "docx", "txt"],                                      image: ["png", "jpg", "jpeg"],                        data: ["csv"] },
+};
+
 
 function RadioGroup({ value, onChange, options, disabled }: { value: string; onChange: (v: string) => void; options: string[]; disabled?: boolean }) {
   return (
@@ -65,7 +73,6 @@ export default function AIServicePolicyDetail() {
   );
   const [blockInput, setBlockInput] = useState("요청하신 내용은 개인정보보호 정책에 따라 처리가 제한됩니다. 관리자에게 문의하세요.");
   const [blockOutput, setBlockOutput] = useState("AI 응답에 민감한 정보가 포함되어 출력이 제한되었습니다. 다른 방식으로 질문해 주세요.");
-  const [blockMode, setBlockMode] = useState<"popup" | "chat">("popup");
 
   /* 공통 제어 변경 → 모든 서비스에 일괄 적용 */
   const applyGlobalInput = (val: InputAction) => {
@@ -106,6 +113,7 @@ export default function AIServicePolicyDetail() {
   const [docFileSize, setDocFileSize] = useState("50");
   const [docImageSize, setDocImageSize] = useState("100");
   const [docMaxPages, setDocMaxPages] = useState("100");
+  const [formatsOpen, setFormatsOpen] = useState(false);
 
   return (
     <div className="ml-[210px]">
@@ -223,10 +231,6 @@ export default function AIServicePolicyDetail() {
             <span style={{ fontSize: 12, color: "var(--g400)" }}>차단 동작 시 사용자에게 표시할 방식과 메시지를 설정합니다.</span>
           </div>
           <div style={{ padding: "16px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--g700)", width: 140, flexShrink: 0 }}>제공 방식</span>
-              <RadioGroup value={blockMode === "popup" ? "팝업" : "대화창"} onChange={v => setBlockMode(v === "팝업" ? "popup" : "chat")} options={["팝업", "대화창"]} />
-            </div>
             <div>
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--g700)", marginBottom: 6, display: "block" }}>입력 차단 문구</span>
               <textarea value={blockInput} onChange={e => setBlockInput(e.target.value)}
@@ -260,6 +264,64 @@ export default function AIServicePolicyDetail() {
             </div>
           </div>
         )}
+
+        {/* ⑥ AI 서비스별 지원 확장자 포맷 (조회 전용) */}
+        <div style={secBox}>
+          <div
+            style={{ ...secHead, cursor: "pointer", borderBottom: formatsOpen ? "1px solid var(--g200)" : "none", userSelect: "none" }}
+            onClick={() => setFormatsOpen(!formatsOpen)}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--g500)" strokeWidth="2.5" style={{ transition: "transform .2s", transform: formatsOpen ? "rotate(90deg)" : "rotate(0deg)" }}>
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--g800)" }}>AI 서비스별 지원 확장자 포맷</span>
+            </div>
+            <span style={{ fontSize: 12, color: "var(--g400)" }}>{formatsOpen ? "접기" : "펼쳐서 조회"}</span>
+          </div>
+          {formatsOpen && <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr style={{ background: "var(--g50)" }}>
+                <th style={{ padding: "10px 16px", fontSize: 12, fontWeight: 600, color: "var(--g600)", textAlign: "left", borderBottom: "1px solid var(--g200)", width: 180, whiteSpace: "nowrap" }}>AI 서비스</th>
+                <th style={{ padding: "10px 16px", fontSize: 12, fontWeight: 600, color: "var(--g600)", textAlign: "left", borderBottom: "1px solid var(--g200)", width: 100, whiteSpace: "nowrap" }}>문서</th>
+                <th style={{ padding: "10px 16px", fontSize: 12, fontWeight: 600, color: "var(--g600)", textAlign: "left", borderBottom: "1px solid var(--g200)" }}>지원 확장자</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SVC_LIST.flatMap((svc, svcIdx) => {
+                const fmt = SVC_SUPPORTED_FORMATS[svc.id];
+                if (!fmt) return [];
+                const groups: { key: "document" | "image" | "data"; label: string; color: string; bg: string }[] = [
+                  { key: "document", label: "문서", color: "#4338ca", bg: "#eef2ff" },
+                  { key: "image",    label: "이미지", color: "#047857", bg: "#ecfdf5" },
+                  { key: "data",     label: "데이터", color: "#b45309", bg: "#fffbeb" },
+                ];
+                return groups.map((g, gIdx) => (
+                  <tr key={`${svc.id}-${g.key}`} style={{ borderBottom: gIdx === groups.length - 1 && svcIdx < SVC_LIST.length - 1 ? "1px solid var(--g200)" : "1px solid var(--g100)" }}>
+                    {gIdx === 0 && (
+                      <td rowSpan={groups.length} style={{ padding: "10px 16px", borderRight: "1px solid var(--g100)", verticalAlign: "middle" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ width: 22, height: 22, borderRadius: 5, background: svc.bg, color: "#fff", fontSize: 9, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{svc.badge}</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--g700)" }}>{svc.name}</span>
+                        </span>
+                      </td>
+                    )}
+                    <td style={{ padding: "10px 16px", fontSize: 12.5, color: "var(--g600)", fontWeight: 500, whiteSpace: "nowrap" }}>{g.label}</td>
+                    <td style={{ padding: "10px 16px" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                        {fmt[g.key].length === 0 ? (
+                          <span style={{ fontSize: 12, color: "var(--g400)" }}>—</span>
+                        ) : fmt[g.key].map(ext => (
+                          <span key={ext} style={{ display: "inline-block", padding: "2px 8px", fontSize: 11.5, fontWeight: 600, borderRadius: 4, background: g.bg, color: g.color, fontFamily: "monospace" }}>.{ext}</span>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>}
+        </div>
 
         {/* 하단 버튼 */}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, paddingTop: 8 }}>

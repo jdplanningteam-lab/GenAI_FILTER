@@ -10,18 +10,18 @@ const svc = [
   { n: "Perplexity", c: "#7c3aed", req: 1102, ok: 752, blk: 118, pii: 232, mask: 152 },
 ];
 const grp = [
-  { n: "사업본부", u: 42, req: 6842, ok: 6130, blk: 356, pii: 890, mask: 588, c: "#e84c30" },
-  { n: "연구소", u: 38, req: 5218, ok: 4848, blk: 185, pii: 720, mask: 476, c: "#6366f1" },
-  { n: "경영관리실", u: 24, req: 4104, ok: 3828, blk: 138, pii: 540, mask: 362, c: "#16a34a" },
-  { n: "전략마케팅실", u: 15, req: 2756, ok: 2536, blk: 110, pii: 380, mask: 252, c: "#0078d4" },
-  { n: "기타", u: 31, req: 1512, ok: 1417, blk: 95, pii: 210, mask: 136, c: "#9ca3af" },
+  { n: "사업본부", ip: "192.168.1.100~129", u: 42, req: 6842, ok: 6130, blk: 356, pii: 890, mask: 588, c: "#e84c30" },
+  { n: "연구소", ip: "192.168.1.110~119", u: 38, req: 5218, ok: 4848, blk: 185, pii: 720, mask: 476, c: "#6366f1" },
+  { n: "경영관리실", ip: "192.168.1.140~149", u: 24, req: 4104, ok: 3828, blk: 138, pii: 540, mask: 362, c: "#16a34a" },
+  { n: "전략마케팅실", ip: "192.168.1.130~139", u: 15, req: 2756, ok: 2536, blk: 110, pii: 380, mask: 252, c: "#0078d4" },
+  { n: "기타", ip: "192.168.1.200~255", u: 31, req: 1512, ok: 1417, blk: 95, pii: 210, mask: 136, c: "#9ca3af" },
 ];
 const usr = [
-  { n: "김민수", g: "사업수행팀", req: 1842, ok: 1720, blk: 48, pii: 186, mask: 124 },
-  { n: "박서준", g: "개발1팀", req: 1536, ok: 1480, blk: 22, pii: 112, mask: 78 },
-  { n: "이지은", g: "QC팀", req: 1204, ok: 1068, blk: 56, pii: 218, mask: 146 },
-  { n: "최유라", g: "개발2팀", req: 986, ok: 910, blk: 32, pii: 128, mask: 84 },
-  { n: "정하늘", g: "영업팀", req: 824, ok: 790, blk: 14, pii: 62, mask: 40 },
+  { ip: "192.168.1.101", n: "김민수", g: "사업수행팀", req: 1842, ok: 1720, blk: 48, pii: 186, mask: 124 },
+  { ip: "192.168.1.110", n: "박서준", g: "개발1팀", req: 1536, ok: 1480, blk: 22, pii: 112, mask: 78 },
+  { ip: "192.168.1.106", n: "이지은", g: "QC팀", req: 1204, ok: 1068, blk: 56, pii: 218, mask: 146 },
+  { ip: "192.168.1.115", n: "최유라", g: "개발2팀", req: 986, ok: 910, blk: 32, pii: 128, mask: 84 },
+  { ip: "192.168.1.120", n: "정하늘", g: "영업팀", req: 824, ok: 790, blk: 14, pii: 62, mask: 40 },
 ];
 const pat = [
   { n: "주민등록번호", v: 1824, c: "#ef4444" },
@@ -35,16 +35,6 @@ const spd = [
   { n: "ChatGPT", ms: 1240, c: "#10a37f" }, { n: "Claude", ms: 1092, c: "#d97706" },
   { n: "Gemini", ms: 868, c: "#4285f4" }, { n: "Copilot", ms: 682, c: "#0078d4" },
   { n: "Perplexity", ms: 524, c: "#7c3aed" },
-];
-const tokM = [
-  { n: "ChatGPT", v: "912,000", k: 912, c: "#10a37f" }, { n: "Claude", v: "648,000", k: 648, c: "#d97706" },
-  { n: "Gemini", v: "456,000", k: 456, c: "#4285f4" }, { n: "Copilot", v: "264,000", k: 264, c: "#0078d4" },
-  { n: "Perplexity", v: "120,000", k: 120, c: "#20b2aa" },
-];
-const tokG = [
-  { n: "사업본부", v: "784,000", k: 784, c: "#e84c30" }, { n: "연구소", v: "612,000", k: 612, c: "#6366f1" },
-  { n: "경영관리실", v: "498,000", k: 498, c: "#16a34a" }, { n: "전략마케팅실", v: "312,000", k: 312, c: "#0078d4" },
-  { n: "기타", v: "194,000", k: 194, c: "#9ca3af" },
 ];
 const dy = ["4/7","4/8","4/9","4/10","4/11","4/12","4/13"];
 const cT = [2680,3120,2890,3450,3210,2980,3102];
@@ -79,41 +69,10 @@ function T({ children, t }: { children: ReactNode; t: string }) {
   );
 }
 
-/* ── 도넛 ── */
-function D({ d, lb, sz, h, ct }: { d: { v: number; c: string }[]; lb: string[]; sz: number; h: number; ct: [string, string] }) {
-  const tot = d.reduce((s, x) => s + x.v, 0);
-  const cx = sz / 2, cy = sz / 2, r = sz / 2 - 2;
-  let a = -90;
-  return (
-    <div style={{ position: "relative", width: sz, height: sz, flexShrink: 0 }}>
-      <svg width={sz} height={sz} viewBox={`0 0 ${sz} ${sz}`}>
-        <circle cx={cx} cy={cy} r={h} fill="#fff" />
-        <text x={cx} y={cy - 1} textAnchor="middle" fontSize={sz * .095} fontWeight="800" fill="#1f2937">{ct[0]}</text>
-        <text x={cx} y={cy + sz * .06} textAnchor="middle" fontSize={sz * .048} fill="#9ca3af">{ct[1]}</text>
-      </svg>
-      {d.map((x, i) => {
-        const an = (x.v / tot) * 360, st = a; a += an;
-        const rd = Math.PI / 180;
-        const pa = `M${cx},${cy} L${cx + r * Math.cos(st * rd)},${cy + r * Math.sin(st * rd)} A${r},${r} 0 ${an > 180 ? 1 : 0},1 ${cx + r * Math.cos((st + an) * rd)},${cy + r * Math.sin((st + an) * rd)} Z`;
-        return (
-          <svg key={i} width={sz} height={sz} viewBox={`0 0 ${sz} ${sz}`} style={{ position: "absolute", top: 0, left: 0, cursor: "pointer" }}>
-            <title>{`${lb[i]}: ${$(x.v)} (${Math.round((x.v / tot) * 100)}%)`}</title>
-            <path d={pa} fill={x.c} opacity=".82" stroke="#fff" strokeWidth="2.5" />
-          </svg>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ═══ PAGE ═══ */
 export default function Dashboard() {
   const [per, setPer] = useState("일주일");
   const [promptType, setPromptType] = useState("전체");
-  const [tt, setTt] = useState<"m" | "g">("m");
-  const ti = tt === "m" ? tokM : tokG;
-  const tMax = ti[0].k;
-  const tTot = ti.reduce((s, x) => s + x.k, 0);
 
   return (
     <div style={{ padding: "20px 22px", display: "flex", flexDirection: "column", gap: 14 }}>
@@ -279,12 +238,13 @@ export default function Dashboard() {
         <div style={secHdr}><h5 style={secTitle}>그룹별 사용량 Top 5</h5></div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr style={{ background: "var(--g50)" }}>
-            {["순위","그룹","사용자 수","총 프롬프트 처리 수","개인정보 검출 프롬프트 수","허용 프롬프트 수","차단 프롬프트 수",...(promptType !== "출력 프롬프트" ? ["마스킹 처리 수"] : [])].map(h => <th key={h} style={thS}>{h}</th>)}
+            {["순위","그룹","IP","사용자 수","총 프롬프트 처리 수","개인정보 검출 프롬프트 수","허용 프롬프트 수","차단 프롬프트 수",...(promptType !== "출력 프롬프트" ? ["마스킹 처리 수"] : [])].map(h => <th key={h} style={thS}>{h}</th>)}
           </tr></thead>
           <tbody>{grp.map((g, i) => (
             <tr key={g.n} style={{ cursor: "default" }} onMouseOver={e => (e.currentTarget.style.background = "var(--g50)")} onMouseOut={e => (e.currentTarget.style.background = "")}>
               <td style={{ ...tdS, fontWeight: 700, color: i < 3 ? "var(--or)" : "var(--g500)" }}>{i + 1}</td>
               <td style={{ ...tdS, fontWeight: 600 }}>{g.n}</td>
+              <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12, color: "var(--g500)" }}>{g.ip}</td>
               <td style={{ ...tdS, color: "var(--g500)" }}>{g.u}</td>
               <td style={tdS}>{$(g.req)}</td>
               <td style={{ ...tdS, color: "#6366f1" }}>{$(g.pii)}</td>
@@ -296,16 +256,17 @@ export default function Dashboard() {
         </table>
       </div>
 
-      {/* ── 사용자별 사용량 Top 5 ── */}
+      {/* ── IP별 사용량 Top 5 ── */}
       <div style={card}>
-        <div style={secHdr}><h5 style={secTitle}>사용자별 사용량 Top 5</h5></div>
+        <div style={secHdr}><h5 style={secTitle}>IP별 사용량 Top 5</h5></div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr style={{ background: "var(--g50)" }}>
-            {["순위","사용자","소속","총 프롬프트 처리 수","개인정보 검출 프롬프트 수","허용 프롬프트 수","차단 프롬프트 수",...(promptType !== "출력 프롬프트" ? ["마스킹 처리 수"] : [])].map(h => <th key={h} style={thS}>{h}</th>)}
+            {["순위","IP","사용자","그룹","총 프롬프트 처리 수","개인정보 검출 프롬프트 수","허용 프롬프트 수","차단 프롬프트 수",...(promptType !== "출력 프롬프트" ? ["마스킹 처리 수"] : [])].map(h => <th key={h} style={thS}>{h}</th>)}
           </tr></thead>
           <tbody>{usr.map((u, i) => (
-            <tr key={u.n} style={{ cursor: "default" }} onMouseOver={e => (e.currentTarget.style.background = "var(--g50)")} onMouseOut={e => (e.currentTarget.style.background = "")}>
+            <tr key={u.ip} style={{ cursor: "default" }} onMouseOver={e => (e.currentTarget.style.background = "var(--g50)")} onMouseOut={e => (e.currentTarget.style.background = "")}>
               <td style={{ ...tdS, fontWeight: 700, color: i < 3 ? "var(--or)" : "var(--g500)" }}>{i + 1}</td>
+              <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12.5, color: "var(--g600)" }}>{u.ip}</td>
               <td style={{ ...tdS, fontWeight: 600 }}>{u.n}</td>
               <td style={{ ...tdS, color: "var(--g500)" }}>{u.g}</td>
               <td style={tdS}>{$(u.req)}</td>
@@ -391,46 +352,6 @@ export default function Dashboard() {
                 </div>
               );
             })()}
-          </div>
-        </div>
-      </div>
-
-      {/* ── ⑤ 토큰량 ── */}
-      <div style={card}>
-        <div style={secHdr}>
-          <h5 style={secTitle}>사용 토큰량 조회</h5>
-          <div style={{ display: "flex", gap: 2, background: "var(--g100)", borderRadius: 6, padding: 2 }}>
-            {(["m","g"] as const).map(k => (
-              <button key={k} onClick={() => setTt(k)} style={{ padding: "4px 12px", borderRadius: 4, fontSize: 12, fontWeight: tt === k ? 600 : 500, background: tt === k ? "#fff" : "transparent", color: tt === k ? "var(--g800)" : "var(--g500)", border: "none", cursor: "pointer", boxShadow: tt === k ? "0 1px 3px rgba(0,0,0,.08)" : "none", transition: "all .15s" }}>
-                {k === "m" ? "모델 별" : "그룹 별"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", borderBottom: "1px solid var(--g100)" }}>
-          {[{ l: "총 사용 토큰량", v: "2,400,000", u: "tokens" }, { l: "전기간 대비", v: "▲ 11.2%", vc: "#16a34a" }, { l: "일 평균 사용량", v: "80,000", u: "tokens/day" }].map((s, i) => (
-            <div key={s.l} style={{ padding: "14px 18px", borderRight: i < 2 ? "1px solid var(--g100)" : "none" }}>
-              <p style={{ fontSize: 11, color: "var(--g500)", fontWeight: 500, marginBottom: 5 }}>{s.l}</p>
-              <span style={{ fontSize: 24, fontWeight: 800, color: s.vc || "var(--g800)" }}>{s.v}</span>
-              {s.u && <span style={{ fontSize: 11, color: "var(--g400)", marginLeft: 4 }}>{s.u}</span>}
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", padding: "16px 18px", gap: 24 }}>
-          <D d={ti.map(t => ({ v: t.k, c: t.c }))} lb={ti.map(t => t.n)} sz={150} h={40} ct={[`${(tTot / 1000).toFixed(1)}M`, "총 토큰"]} />
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
-            {ti.map(t => (
-              <T key={t.n} t={`${t.n}\n${t.v} (${Math.round((t.k / tTot) * 100)}%)`}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", width: "100%" }}>
-                  <span style={{ fontSize: 12.5, color: "var(--g700)", fontWeight: 500, width: 80, flexShrink: 0 }}>{t.n}</span>
-                  <div style={{ flex: 1, height: 7, background: "var(--g100)", borderRadius: 4, overflow: "hidden" }}>
-                    <div style={{ width: `${(t.k / tMax) * 100}%`, height: "100%", background: t.c, borderRadius: 4, transition: "width .3s" }} />
-                  </div>
-                  <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--g800)", width: 46, textAlign: "right", flexShrink: 0 }}>{t.v}</span>
-                  <span style={{ fontSize: 11, color: "var(--g400)", width: 32, textAlign: "right", flexShrink: 0 }}>{Math.round((t.k / tTot) * 100)}%</span>
-                </div>
-              </T>
-            ))}
           </div>
         </div>
       </div>

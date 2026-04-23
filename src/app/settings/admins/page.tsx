@@ -17,6 +17,9 @@ interface Admin {
   email: string;
   accessIp: string;
   permissions: string;
+  assignedGroup: string;
+  lastLogin: string;
+  lastModified: string;
 }
 
 const PERMISSIONS = ["모니터링", "정책 관리"];
@@ -33,11 +36,11 @@ const gradeBadge = (grade: AdminGrade): CSSProperties => {
 
 export default function AdminsPage() {
   const [admins, setAdmins] = useState<Admin[]>([
-    { id: "1", grade: "슈퍼관리자", loginId: "admin", name: "관리자", email: "admin@company.com", accessIp: "전체", permissions: "전체 권한" },
-    { id: "2", grade: "일반관리자", loginId: "manager1", name: "김민수", email: "minsu@company.com", accessIp: "192.168.1.0/24", permissions: "전체 권한" },
-    { id: "3", grade: "일반관리자", loginId: "manager2", name: "이지은", email: "jieun@company.com", accessIp: "전체", permissions: "전체 권한" },
-    { id: "4", grade: "그룹관리자", loginId: "worker1", name: "박서준", email: "sjpark@company.com", accessIp: "192.168.1.100", permissions: "모니터링, 정책 관리" },
-    { id: "5", grade: "그룹관리자", loginId: "yura.choi", name: "최유라", email: "yura.choi@company.com", accessIp: "전체", permissions: "모니터링" },
+    { id: "1", grade: "슈퍼관리자", loginId: "admin",      name: "관리자",  email: "admin@company.com",      accessIp: "전체",             permissions: "전체 권한",         assignedGroup: "전체",         lastLogin: "2026-04-23 09:12:04", lastModified: "2026-04-22 17:30:11" },
+    { id: "2", grade: "일반관리자", loginId: "manager1",   name: "김민수",  email: "minsu@company.com",      accessIp: "192.168.1.0/24",   permissions: "전체 권한",         assignedGroup: "전체",         lastLogin: "2026-04-23 08:45:32", lastModified: "2026-04-20 11:08:55" },
+    { id: "3", grade: "일반관리자", loginId: "manager2",   name: "이지은",  email: "jieun@company.com",      accessIp: "전체",             permissions: "전체 권한",         assignedGroup: "전체",         lastLogin: "2026-04-22 18:20:10", lastModified: "2026-04-19 14:02:38" },
+    { id: "4", grade: "그룹관리자", loginId: "worker1",    name: "박서준",  email: "sjpark@company.com",     accessIp: "192.168.1.100",    permissions: "모니터링, 정책 관리", assignedGroup: "개발1팀",     lastLogin: "2026-04-23 10:05:41", lastModified: "2026-04-21 09:14:25" },
+    { id: "5", grade: "그룹관리자", loginId: "yura.choi",  name: "최유라",  email: "yura.choi@company.com",  accessIp: "전체",             permissions: "모니터링",          assignedGroup: "개발2팀",     lastLogin: "2026-04-22 14:50:08", lastModified: "2026-04-18 16:40:02" },
   ]);
 
   const [search, setSearch] = useState("");
@@ -108,6 +111,9 @@ export default function AdminsPage() {
       email: form.email,
       accessIp: form.accessIp || "전체",
       permissions: form.permissions.length > 0 ? form.permissions.join(", ") : "없음",
+      assignedGroup: form.grade === "그룹관리자" && form.assignedGroup ? form.assignedGroup : "전체",
+      lastLogin: "-",
+      lastModified: new Date().toISOString().slice(0, 19).replace("T", " "),
     };
     setAdmins((prev) => [...prev, newAdmin]);
     setShowModal(false);
@@ -165,12 +171,13 @@ export default function AdminsPage() {
                 <th style={{ ...thS, width: 40 }}>
                   <input type="checkbox" checked={allChecked} onChange={toggleAll} style={{ accentColor: "var(--or)", cursor: "pointer" }} />
                 </th>
-                <th style={thS}>관리자 등급</th>
-                <th style={thS}>ID</th>
-                <th style={thS}>이름</th>
-                <th style={thS}>이메일</th>
-                <th style={thS}>접근 IP</th>
                 <th style={thS}>권한</th>
+                <th style={thS}>ID</th>
+                <th style={thS}>관리자 명</th>
+                <th style={thS}>이메일</th>
+                <th style={thS}>적용 그룹 명</th>
+                <th style={thS}>로그인 일시</th>
+                <th style={thS}>최근 수정 일시</th>
               </tr>
             </thead>
             <tbody>
@@ -190,12 +197,13 @@ export default function AdminsPage() {
                   <td style={{ ...tdS, fontWeight: 600, color: "var(--g800)" }}>{admin.loginId}</td>
                   <td style={{ ...tdS, color: "var(--g700)" }}>{admin.name}</td>
                   <td style={{ ...tdS, color: "var(--g600)" }}>{admin.email}</td>
-                  <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12.5, color: "var(--g600)" }}>{admin.accessIp}</td>
-                  <td style={{ ...tdS, color: "var(--g600)" }}>{admin.permissions}</td>
+                  <td style={{ ...tdS, color: "var(--g600)" }}>{admin.assignedGroup}</td>
+                  <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12, color: "var(--g500)", whiteSpace: "nowrap" }}>{admin.lastLogin}</td>
+                  <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12, color: "var(--g500)", whiteSpace: "nowrap" }}>{admin.lastModified}</td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} style={{ ...tdS, padding: "48px 16px", color: "var(--g400)" }}>관리자가 없습니다.</td></tr>
+                <tr><td colSpan={8} style={{ ...tdS, padding: "48px 16px", color: "var(--g400)" }}>관리자가 없습니다.</td></tr>
               )}
             </tbody>
           </table>

@@ -2,10 +2,34 @@
 
 import React, { useState, type CSSProperties } from "react";
 import {
-  ChevronRight, ChevronDown, Folder, FolderOpen, RefreshCw, X, Settings,
+  ChevronRight, ChevronDown, Folder, FolderOpen, RefreshCw, X, Settings, Info,
 } from "lucide-react";
 
-interface OrgNode { id: string; name: string; children?: OrgNode[]; }
+function InfoTip({ text }: { text: string }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <span
+      style={{ display: "inline-flex", alignItems: "center", marginLeft: 5, cursor: "help" }}
+      onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ x: r.left + r.width / 2, y: r.top }); }}
+      onMouseLeave={() => setPos(null)}
+    >
+      <Info style={{ width: 13, height: 13, color: "var(--g400)" }} />
+      {pos && (
+        <span style={{ position: "fixed", top: pos.y - 8, left: pos.x, transform: "translate(-50%, -100%)", background: "#1f2937", color: "#fff", fontSize: 11.5, fontWeight: 500, padding: "6px 10px", borderRadius: 6, whiteSpace: "nowrap", zIndex: 9999, boxShadow: "0 4px 14px rgba(0,0,0,.25)", pointerEvents: "none" }}>
+          {text}
+          <span style={{ position: "absolute", left: "50%", bottom: -4, transform: "translateX(-50%)", borderLeft: "5px solid transparent", borderRight: "5px solid transparent", borderTop: "5px solid #1f2937" }} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+interface OrgNode { id: string; name: string; ips?: string[]; children?: OrgNode[]; }
+
+function displayIps(ips: string[] | undefined): string | null {
+  if (!ips || ips.length === 0) return null;
+  return ips.length > 1 ? `${ips[0]} 외 ${ips.length - 1}` : ips[0];
+}
 
 interface UserRow {
   id: string;
@@ -13,16 +37,16 @@ interface UserRow {
   group: string;
   groupId: string;
   ip: string;
-  userId: string;
   userName: string;
   privacyPolicy: string;
   promptPolicy: string;
+  excludeTime?: string;
+  accessControlTime?: string;
   totalPrompt: number;
   allowCount: number;
   detectCount: number;
   blockedCount: number;
   maskCount: number;
-  tokenUsage: string;
 }
 
 /* ── 공용 스타일 ── */
@@ -55,32 +79,35 @@ function SvcBadge({ name }: { name: string }) {
 }
 
 const ORG_TREE: OrgNode[] = [
-  { id: "root", name: "지란지교소프트", children: [
-    { id: "biz", name: "사업본부", children: [
-      { id: "biz-exec", name: "사업수행팀" },
-      { id: "biz-qc", name: "QC팀" },
-      { id: "biz-sales", name: "영업팀" },
+  { id: "root", name: "지란지교소프트", ips: ["192.168.1.1~255"], children: [
+    { id: "biz", name: "사업본부", ips: ["192.168.1.100~129", "10.54.102.50~99"], children: [
+      { id: "biz-exec", name: "사업수행팀", ips: ["192.168.1.101~105"] },
+      { id: "biz-qc", name: "QC팀", ips: ["192.168.1.106~109"] },
+      { id: "biz-sales", name: "영업팀", ips: ["192.168.1.120~125", "192.168.1.126~129", "10.54.102.80~89"] },
     ]},
-    { id: "rnd", name: "연구소", children: [
-      { id: "rnd-dev1", name: "개발1팀" },
-      { id: "rnd-dev2", name: "개발2팀" },
+    { id: "rnd", name: "연구소", ips: ["192.168.1.110~119"], children: [
+      { id: "rnd-dev1", name: "개발1팀", ips: ["192.168.1.110~114"] },
+      { id: "rnd-dev2", name: "개발2팀", ips: ["192.168.1.115~119"] },
     ]},
-    { id: "mgmt", name: "경영관리실", children: [
-      { id: "mgmt-hr", name: "인사팀" },
-      { id: "mgmt-fin", name: "재무팀" },
+    { id: "mgmt", name: "경영관리실", ips: ["192.168.1.140~149"], children: [
+      { id: "mgmt-hr", name: "인사팀", ips: ["192.168.1.140~145"] },
+      { id: "mgmt-fin", name: "재무팀", ips: ["192.168.1.146~149"] },
     ]},
-    { id: "mkt", name: "전략마케팅실" },
+    { id: "mkt", name: "전략마케팅실", ips: ["192.168.1.130~139"] },
+    { id: "unassigned", name: "그룹 미지정", ips: ["192.168.1.200~255"] },
   ]},
 ];
 
 const DEMO_USERS: UserRow[] = [
-  { id: "u1", service: "ChatGPT", group: "사업수행팀", groupId: "biz-exec", ip: "192.168.1.101", userId: "minsu.kim", userName: "김민수", privacyPolicy: "정책 A", promptPolicy: "정책 A", totalPrompt: 243, allowCount: 228, detectCount: 12, blockedCount: 3, maskCount: 8, tokenUsage: "48,200" },
-  { id: "u2", service: "Claude", group: "QC팀", groupId: "biz-qc", ip: "192.168.1.102", userId: "jieun.lee", userName: "이지은", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 169, allowCount: 145, detectCount: 24, blockedCount: 12, maskCount: 16, tokenUsage: "32,600" },
-  { id: "u3", service: "ChatGPT", group: "개발1팀", groupId: "rnd-dev1", ip: "192.168.1.110", userId: "sjpark", userName: "박서준", privacyPolicy: "정책 A", promptPolicy: "정책 A", totalPrompt: 496, allowCount: 488, detectCount: 7, blockedCount: 1, maskCount: 4, tokenUsage: "112,400" },
-  { id: "u4", service: "Gemini", group: "개발2팀", groupId: "rnd-dev2", ip: "192.168.1.115", userId: "yura.choi", userName: "최유라", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 124, allowCount: 104, detectCount: 20, blockedCount: 8, maskCount: 12, tokenUsage: "24,800" },
-  { id: "u5", service: "ChatGPT", group: "영업팀", groupId: "biz-sales", ip: "192.168.1.120", userId: "sky.jung", userName: "정하늘", privacyPolicy: "정책 A", promptPolicy: "정책 A", totalPrompt: 80, allowCount: 78, detectCount: 2, blockedCount: 0, maskCount: 1, tokenUsage: "15,600" },
-  { id: "u6", service: "Copilot", group: "전략마케팅실", groupId: "mkt", ip: "192.168.1.130", userId: "mkt.park", userName: "박지성", privacyPolicy: "정책 A", promptPolicy: "정책 A", totalPrompt: 65, allowCount: 58, detectCount: 5, blockedCount: 2, maskCount: 3, tokenUsage: "12,100" },
-  { id: "u7", service: "Claude", group: "인사팀", groupId: "mgmt-hr", ip: "192.168.1.140", userId: "hr.lee", userName: "이민정", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 38, allowCount: 28, detectCount: 10, blockedCount: 5, maskCount: 7, tokenUsage: "7,400" },
+  { id: "u1", service: "ChatGPT", group: "사업수행팀", groupId: "biz-exec", ip: "192.168.1.101", userName: "김민수", privacyPolicy: "정책 A", promptPolicy: "정책 A", excludeTime: "오후 12:00 ~ 오후 01:00", accessControlTime: "오후 06:00 ~ 오전 09:00", totalPrompt: 243, allowCount: 228, detectCount: 12, blockedCount: 3, maskCount: 8 },
+  { id: "u2", service: "Claude", group: "QC팀", groupId: "biz-qc", ip: "192.168.1.102", userName: "이지은", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 169, allowCount: 145, detectCount: 24, blockedCount: 12, maskCount: 16 },
+  { id: "u3", service: "ChatGPT", group: "개발1팀", groupId: "rnd-dev1", ip: "192.168.1.110", userName: "박서준", privacyPolicy: "정책 A", promptPolicy: "정책 A", excludeTime: "오후 12:00 ~ 오후 01:00", totalPrompt: 496, allowCount: 488, detectCount: 7, blockedCount: 1, maskCount: 4 },
+  { id: "u4", service: "Gemini", group: "개발2팀", groupId: "rnd-dev2", ip: "192.168.1.115", userName: "최유라", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 124, allowCount: 104, detectCount: 20, blockedCount: 8, maskCount: 12 },
+  { id: "u5", service: "ChatGPT", group: "영업팀", groupId: "biz-sales", ip: "192.168.1.120", userName: "정하늘", privacyPolicy: "정책 A", promptPolicy: "정책 A", accessControlTime: "오후 10:00 ~ 오전 08:00", totalPrompt: 80, allowCount: 78, detectCount: 2, blockedCount: 0, maskCount: 1 },
+  { id: "u6", service: "Copilot", group: "전략마케팅실", groupId: "mkt", ip: "192.168.1.130", userName: "박지성", privacyPolicy: "정책 A", promptPolicy: "정책 A", totalPrompt: 65, allowCount: 58, detectCount: 5, blockedCount: 2, maskCount: 3 },
+  { id: "u7", service: "Claude", group: "인사팀", groupId: "mgmt-hr", ip: "192.168.1.140", userName: "이민정", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 38, allowCount: 28, detectCount: 10, blockedCount: 5, maskCount: 7 },
+  { id: "u8", service: "ChatGPT", group: "그룹 미지정", groupId: "unassigned", ip: "192.168.1.201", userName: "-", privacyPolicy: "정책 A", promptPolicy: "정책 A", totalPrompt: 52, allowCount: 46, detectCount: 5, blockedCount: 3, maskCount: 2 },
+  { id: "u9", service: "Gemini", group: "그룹 미지정", groupId: "unassigned", ip: "192.168.1.215", userName: "-", privacyPolicy: "정책 B", promptPolicy: "정책 B", totalPrompt: 28, allowCount: 22, detectCount: 4, blockedCount: 2, maskCount: 3 },
 ];
 
 function collectIds(node: OrgNode): string[] {
@@ -107,32 +134,48 @@ function OrgTreeNode({ node, selectedId, onSelect, depth }: {
   node: OrgNode; selectedId: string | null; onSelect: (id: string) => void; depth: number;
 }) {
   const [expanded, setExpanded] = useState(depth < 2);
+  const [tipPos, setTipPos] = useState<{ x: number; y: number } | null>(null);
   const hasChildren = node.children && node.children.length > 0;
   const isSelected = selectedId === node.id;
+  const hasIps = !!(node.ips && node.ips.length > 0);
 
   return (
     <div>
       <div
         style={{
-          display: "flex", alignItems: "center", gap: 6, padding: "5px 6px", paddingLeft: depth * 16 + 6,
-          cursor: "pointer", borderRadius: 4, fontSize: 13, transition: "background .15s",
-          background: isSelected ? "var(--g100)" : undefined,
-          color: isSelected ? "var(--g800)" : "var(--g700)",
-          fontWeight: isSelected ? 600 : 400,
+          display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", paddingLeft: depth * 14 + 8,
+          cursor: "pointer", borderRadius: 6, transition: "background .15s",
+          background: isSelected ? "var(--or-lt, #fef3ec)" : undefined,
+          borderLeft: isSelected ? "2px solid var(--or)" : "2px solid transparent",
+          position: "relative",
         }}
-        onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.background = "var(--g50)"; }}
-        onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.background = ""; }}
+        onMouseEnter={(e) => {
+          if (!isSelected) e.currentTarget.style.background = "var(--g50)";
+          if (hasIps) { const r = e.currentTarget.getBoundingClientRect(); setTipPos({ x: r.right + 8, y: r.top + r.height / 2 }); }
+        }}
+        onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.background = ""; setTipPos(null); }}
         onClick={() => { onSelect(node.id); if (hasChildren) setExpanded(!expanded); }}
       >
+        {tipPos && hasIps && (
+          <span style={{ position: "fixed", top: tipPos.y, left: tipPos.x, transform: "translateY(-50%)", background: "#1f2937", color: "#fff", fontSize: 11.5, padding: "8px 12px", borderRadius: 6, zIndex: 9999, boxShadow: "0 4px 14px rgba(0,0,0,.25)", pointerEvents: "none", minWidth: 160 }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: "#9ca3af", marginBottom: 4, letterSpacing: 0.3 }}>{node.name} · IP 대역 {node.ips!.length}건</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, fontFamily: "monospace" }}>
+              {node.ips!.map((ip, i) => <span key={i}>· {ip}</span>)}
+            </div>
+          </span>
+        )}
         {hasChildren ? (
           expanded ? <ChevronDown style={{ width: 12, height: 12, color: "var(--g400)", flexShrink: 0 }} /> : <ChevronRight style={{ width: 12, height: 12, color: "var(--g400)", flexShrink: 0 }} />
         ) : <span style={{ width: 12, flexShrink: 0 }} />}
         {expanded && hasChildren ? (
-          <FolderOpen style={{ width: 16, height: 16, flexShrink: 0, color: "#f59e0b" }} />
+          <FolderOpen style={{ width: 15, height: 15, flexShrink: 0, color: "#f59e0b" }} />
         ) : (
-          <Folder style={{ width: 16, height: 16, flexShrink: 0, color: "#f59e0b" }} />
+          <Folder style={{ width: 15, height: 15, flexShrink: 0, color: "#f59e0b" }} />
         )}
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{node.name}</span>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, lineHeight: 1.2 }}>
+          <span style={{ fontSize: 12.5, fontWeight: isSelected ? 600 : 500, color: isSelected ? "var(--or)" : "var(--g800)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{node.name}</span>
+          {displayIps(node.ips) && <span style={{ fontSize: 10, color: "var(--g400)", fontFamily: "monospace", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayIps(node.ips)}</span>}
+        </div>
       </div>
       {expanded && hasChildren && (
         <OrgTree nodes={node.children!} selectedId={selectedId} onSelect={onSelect} depth={depth + 1} />
@@ -149,14 +192,16 @@ const POLICY_OPTIONS: Record<string, string[]> = {
 };
 
 /* AI 서비스별 커튼 데모 데이터 */
-const SVC_DETAIL: Record<string, { svc: string; total: number; allow: number; detect: number; block: number; mask: number; token: string }[]> = {
-  u1: [{ svc: "ChatGPT", total: 198, allow: 186, detect: 10, block: 2, mask: 6, token: "38,400" }, { svc: "Claude", total: 45, allow: 42, detect: 2, block: 1, mask: 2, token: "9,800" }],
-  u2: [{ svc: "Claude", total: 120, allow: 104, detect: 18, block: 8, mask: 12, token: "24,100" }, { svc: "Gemini", total: 49, allow: 41, detect: 6, block: 4, mask: 4, token: "8,500" }],
-  u3: [{ svc: "ChatGPT", total: 380, allow: 374, detect: 5, block: 1, mask: 3, token: "86,200" }, { svc: "Copilot", total: 116, allow: 114, detect: 2, block: 0, mask: 1, token: "26,200" }],
-  u4: [{ svc: "Gemini", total: 124, allow: 104, detect: 20, block: 8, mask: 12, token: "24,800" }],
-  u5: [{ svc: "ChatGPT", total: 80, allow: 78, detect: 2, block: 0, mask: 1, token: "15,600" }],
-  u6: [{ svc: "Copilot", total: 65, allow: 58, detect: 5, block: 2, mask: 3, token: "12,100" }],
-  u7: [{ svc: "Claude", total: 38, allow: 28, detect: 10, block: 5, mask: 7, token: "7,400" }],
+const SVC_DETAIL: Record<string, { svc: string; total: number; allow: number; detect: number; block: number; mask: number }[]> = {
+  u1: [{ svc: "ChatGPT", total: 198, allow: 186, detect: 10, block: 2, mask: 6 }, { svc: "Claude", total: 45, allow: 42, detect: 2, block: 1, mask: 2 }],
+  u2: [{ svc: "Claude", total: 120, allow: 104, detect: 18, block: 8, mask: 12 }, { svc: "Gemini", total: 49, allow: 41, detect: 6, block: 4, mask: 4 }],
+  u3: [{ svc: "ChatGPT", total: 380, allow: 374, detect: 5, block: 1, mask: 3 }, { svc: "Copilot", total: 116, allow: 114, detect: 2, block: 0, mask: 1 }],
+  u4: [{ svc: "Gemini", total: 124, allow: 104, detect: 20, block: 8, mask: 12 }],
+  u5: [{ svc: "ChatGPT", total: 80, allow: 78, detect: 2, block: 0, mask: 1 }],
+  u6: [{ svc: "Copilot", total: 65, allow: 58, detect: 5, block: 2, mask: 3 }],
+  u7: [{ svc: "Claude", total: 38, allow: 28, detect: 10, block: 5, mask: 7 }],
+  u8: [{ svc: "ChatGPT", total: 52, allow: 46, detect: 5, block: 3, mask: 2 }],
+  u9: [{ svc: "Gemini", total: 28, allow: 22, detect: 4, block: 2, mask: 3 }],
 };
 
 export default function IntegratedMonitoringPage() {
@@ -170,6 +215,7 @@ export default function IntegratedMonitoringPage() {
   const [dateFrom, setDateFrom] = useState("2026-04-01");
   const [dateTo, setDateTo] = useState("2026-04-15");
   const [excludeTimeOn, setExcludeTimeOn] = useState(false);
+  const [accessTimeOn, setAccessTimeOn] = useState(false);
   const [policyTab, setPolicyTab] = useState<string>(POLICY_TABS[0]);
   const [policyValues, setPolicyValues] = useState<Record<string, string>>({
     "개인/민감정보 정책": "정책 A",
@@ -214,7 +260,7 @@ export default function IntegratedMonitoringPage() {
           {/* Left: 그룹도 (240px) */}
           <div style={{ width: 240, flexShrink: 0, display: "flex", flexDirection: "column", ...card }}>
             <div style={secHdr}>
-              <span style={secTitle}>그룹도</span>
+              <span style={{ ...secTitle, display: "inline-flex", alignItems: "center" }}>그룹도<InfoTip text="IP 대역 등 범위 기반으로 정책 적용 그룹을 설정합니다." /></span>
               {selectedOrg && (
                 <button onClick={() => { setPolicyTarget("group"); setPolicyModal(true); }} title="그룹 별 처리 설정"
                   style={{ width: 28, height: 28, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--g800)", color: "#fff", border: "none", cursor: "pointer" }}>
@@ -230,7 +276,7 @@ export default function IntegratedMonitoringPage() {
           {/* Middle: 사용자 목록 (flex:1) */}
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...card }}>
             <div style={secHdr}>
-              <span style={secTitle}>사용자 목록</span>
+              <span style={{ ...secTitle, display: "inline-flex", alignItems: "center" }}>사용자 목록<InfoTip text="특정 사용자, 단말 또는 IP등 개별 대상에 대해 정책을 설정합니다." /></span>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {/* 프롬프트 유형 필터 */}
                 <div style={{ display: "flex", gap: 2, background: "#fff", border: "1px solid var(--g200)", borderRadius: 6, padding: 2 }}>
@@ -258,8 +304,8 @@ export default function IntegratedMonitoringPage() {
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ background: "var(--g50)", position: "sticky", top: 0, zIndex: 1 }}>
+                    <th style={thS}>IP</th>
                     <th style={thS}>사용자 명</th>
-                    <th style={thS}>사용자 ID</th>
                     <th style={thS}>소속 그룹</th>
                     <th style={thS}>AI 서비스 정책</th>
                     <th style={thS}>개인/민감정보 정책</th>
@@ -288,13 +334,13 @@ export default function IntegratedMonitoringPage() {
                             setExpandedUser(isExpanded ? null : u.id);
                           }}
                         >
-                          <td style={{ ...tdS, fontWeight: 600, color: "var(--g800)" }}>
+                          <td style={{ ...tdS, fontFamily: "monospace", fontSize: 12.5, color: "var(--g600)" }}>
                             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                               <span style={{ fontSize: 9, color: "var(--g400)", transition: "transform .2s", transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
-                              {u.userName}
+                              {u.ip}
                             </span>
                           </td>
-                          <td style={{ ...tdS, color: "var(--g700)" }}>{u.userId}</td>
+                          <td style={{ ...tdS, fontWeight: 600, color: "var(--g800)" }}>{u.userName}</td>
                           <td style={{ ...tdS, color: "var(--g700)" }}>{u.group}</td>
                           <td style={{ ...tdS, color: "var(--g500)" }}>{u.privacyPolicy === "정책 A" ? "정책 A" : "정책 B"}</td>
                           <td style={{ ...tdS, color: "var(--g500)" }}>{u.privacyPolicy}</td>
@@ -309,7 +355,7 @@ export default function IntegratedMonitoringPage() {
                               <table style={{ width: "100%", borderCollapse: "collapse", background: "#fafbfc" }}>
                                 <thead>
                                   <tr style={{ background: "#eef2ff" }}>
-                                    {["AI 서비스","총 프롬프트 처리 수","개인정보 검출 프롬프트 수","허용 프롬프트 수","차단 프롬프트 수",...(promptType !== "출력 프롬프트" ? ["마스킹 처리 수"] : []),"사용 토큰량"].map(h => (
+                                    {["AI 서비스","총 프롬프트 처리 수","개인정보 검출 프롬프트 수","허용 프롬프트 수","차단 프롬프트 수",...(promptType !== "출력 프롬프트" ? ["마스킹 처리 수"] : [])].map(h => (
                                       <th key={h} style={{ padding: "7px 10px", fontSize: 11, fontWeight: 600, color: "#4338ca", textAlign: "center", borderBottom: "1px solid #c7d2fe", whiteSpace: "nowrap" }}>{h}</th>
                                     ))}
                                   </tr>
@@ -323,7 +369,6 @@ export default function IntegratedMonitoringPage() {
                                       <td style={{ padding: "7px 10px", textAlign: "center", fontSize: 12, fontWeight: 600, color: "#16a34a", borderBottom: "1px solid var(--g100)" }}>{d.allow}</td>
                                       <td style={{ padding: "7px 10px", textAlign: "center", fontSize: 12, fontWeight: 600, color: "#dc2626", borderBottom: "1px solid var(--g100)" }}>{d.block}</td>
                                       {promptType !== "출력 프롬프트" && <td style={{ padding: "7px 10px", textAlign: "center", fontSize: 12, fontWeight: 600, color: "#d97706", borderBottom: "1px solid var(--g100)" }}>{d.mask}</td>}
-                                      <td style={{ padding: "7px 10px", textAlign: "center", fontSize: 12, color: "var(--g700)", borderBottom: "1px solid var(--g100)" }}>{d.token}</td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -363,7 +408,7 @@ export default function IntegratedMonitoringPage() {
                     </div>
                     <div>
                       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--g800)" }}>{selectedUser.userName}</div>
-                      <div style={{ fontSize: 12, color: "var(--g400)" }}>{selectedUser.userId}</div>
+                      <div style={{ fontSize: 12, color: "var(--g400)", fontFamily: "monospace" }}>{selectedUser.ip}</div>
                     </div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -374,10 +419,6 @@ export default function IntegratedMonitoringPage() {
                     <div>
                       <div style={{ fontSize: 11, color: "var(--g400)", marginBottom: 2 }}>AI 서비스</div>
                       <div style={{ fontSize: 13, color: "var(--g700)" }}>{selectedUser.service}</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 11, color: "var(--g400)", marginBottom: 2 }}>사용 토큰</div>
-                      <div style={{ fontSize: 13, color: "var(--g700)" }}>{selectedUser.tokenUsage}</div>
                     </div>
                   </div>
                 </div>
@@ -391,12 +432,14 @@ export default function IntegratedMonitoringPage() {
                         <span style={{ fontSize: 12, color: "var(--g500)" }}>AI 서비스 정책</span>
                         <span style={{ fontSize: 12, fontWeight: 600, color: "var(--g700)" }}>{selectedUser.privacyPolicy === "정책 A" ? "정책 A" : "정책 B"}</span>
                       </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 12px 8px", borderTop: "1px dashed var(--g200)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 12px", borderTop: "1px dashed var(--g200)" }}>
                         <span style={{ fontSize: 11, color: "var(--g400)" }}>검사 제외 시간</span>
-                        <span style={{ fontSize: 11, fontWeight: 500, color: "var(--g500)" }}>미설정</span>
+                        <span style={{ fontSize: 11, fontWeight: 500, color: selectedUser.excludeTime ? "var(--g700)" : "var(--g400)" }}>{selectedUser.excludeTime || "미설정"}</span>
                       </div>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", background: "var(--g50)", borderRadius: 6, border: "1px solid var(--g100)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 12px 8px", borderTop: "1px dashed var(--g200)" }}>
+                        <span style={{ fontSize: 11, color: "var(--g400)" }}>접근 제어 시간</span>
+                        <span style={{ fontSize: 11, fontWeight: 500, color: selectedUser.accessControlTime ? "var(--g700)" : "var(--g400)" }}>{selectedUser.accessControlTime || "미설정"}</span>
+                      </div>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", background: "var(--g50)", borderRadius: 6, border: "1px solid var(--g100)" }}>
                       <span style={{ fontSize: 12, color: "var(--g500)" }}>개인/민감정보 정책</span>
@@ -412,7 +455,7 @@ export default function IntegratedMonitoringPage() {
                     <table style={{ width: "100%", borderCollapse: "collapse" }}>
                       <thead>
                         <tr style={{ background: "var(--g50)" }}>
-                          {["AI 서비스 명","처리","검출","허용","차단",...(promptType !== "출력 프롬프트" ? ["마스킹"] : []),"토큰"].map(h => (
+                          {["AI 서비스 명","처리","검출","허용","차단",...(promptType !== "출력 프롬프트" ? ["마스킹"] : [])].map(h => (
                             <th key={h} style={{ padding: "8px 6px", fontWeight: 600, fontSize: 11, color: "var(--g600)", textAlign: "center", borderBottom: "1px solid var(--g200)", whiteSpace: "nowrap" }}>{h}</th>
                           ))}
                         </tr>
@@ -426,7 +469,6 @@ export default function IntegratedMonitoringPage() {
                             <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 600, color: "#16a34a", borderBottom: "1px solid var(--g100)" }}>{d.allow}</td>
                             <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 600, color: "#dc2626", borderBottom: "1px solid var(--g100)" }}>{d.block}</td>
                             {promptType !== "출력 프롬프트" && <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 600, color: "#d97706", borderBottom: "1px solid var(--g100)" }}>{d.mask}</td>}
-                            <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, color: "var(--g700)", borderBottom: "1px solid var(--g100)" }}>{d.token}</td>
                           </tr>
                         ))}
                         <tr style={{ background: "var(--g50)" }}>
@@ -436,7 +478,6 @@ export default function IntegratedMonitoringPage() {
                           <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#16a34a" }}>{selectedUser.allowCount}</td>
                           <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#dc2626" }}>{selectedUser.blockedCount}</td>
                           {promptType !== "출력 프롬프트" && <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#d97706" }}>{selectedUser.maskCount}</td>}
-                          <td style={{ padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 700, color: "var(--g700)" }}>{selectedUser.tokenUsage}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -471,7 +512,7 @@ export default function IntegratedMonitoringPage() {
             {/* 헤더 */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 24px", borderBottom: "1px solid var(--g200)" }}>
               <span style={{ fontSize: 17, fontWeight: 700, color: "var(--g800)" }}>
-                처리 설정 — {policyTarget === "group" ? selectedOrgName || "그룹" : selectedUser ? `${selectedUser.userName}(${selectedUser.userId})` : "사용자"}
+                처리 설정 — {policyTarget === "group" ? selectedOrgName || "그룹" : selectedUser ? `${selectedUser.userName}(${selectedUser.ip})` : "사용자"}
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                 <span style={{ fontSize: 12, color: "var(--g400)" }}>최종 저장 일시 : 2026-03-27 09:12:34</span>
@@ -550,6 +591,35 @@ export default function IntegratedMonitoringPage() {
                       <span style={{ fontSize: 13, color: "var(--g400)" }}>까지 정책 미적용</span>
                     </div>
                     <p style={{ fontSize: 12.5, color: "var(--g400)", margin: 0 }}>{excludeTimeOn ? "설정된 시간 동안 정책이 미적용됩니다." : "미적용 시간이 설정되지 않았습니다."}</p>
+                  </div>
+                </div>}
+
+                {/* 접근 제어 시간 설정 카드 — AI 서비스 정책만 */}
+                {policyTab === "AI 서비스 정책" && <div style={{ border: "1px solid var(--g200)", borderRadius: 8, overflow: "hidden" }}>
+                  <div style={{ padding: "14px 18px", background: "var(--g50)", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--g200)" }}>
+                    <span style={{ fontWeight: 700, fontSize: 14, color: "var(--g800)" }}>접근 제어 시간 설정</span>
+                    <span onClick={() => setAccessTimeOn(!accessTimeOn)} style={{ width: 36, height: 20, borderRadius: 10, background: accessTimeOn ? "var(--or)" : "var(--g300)", position: "relative", display: "inline-block", cursor: "pointer", transition: "background .15s" }}>
+                      <span style={{ width: 16, height: 16, borderRadius: "50%", background: "#fff", position: "absolute", top: 2, left: accessTimeOn ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.2)", transition: "left .15s" }} />
+                    </span>
+                  </div>
+                  <div style={{ padding: "18px 18px", display: "flex", flexDirection: "column", gap: 16, opacity: accessTimeOn ? 1 : 0.4, pointerEvents: accessTimeOn ? "auto" : "none", transition: "opacity .15s" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <span style={{ fontSize: 13, color: "var(--g500)", width: 70, flexShrink: 0 }}>시작 시간</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <select style={{ ...selectS, width: 70 }}><option>오전</option><option>오후</option></select>
+                        <input type="text" defaultValue="09:00" style={{ ...selectS, width: 80, textAlign: "center", border: "1px solid var(--g300)", borderRadius: 6 }} />
+                      </div>
+                      <span style={{ fontSize: 13, color: "var(--g400)" }}>부터</span>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <span style={{ fontSize: 13, color: "var(--g500)", width: 70, flexShrink: 0 }}>종료 시간</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <select style={{ ...selectS, width: 70 }}><option>오전</option><option>오후</option></select>
+                        <input type="text" defaultValue="06:00" style={{ ...selectS, width: 80, textAlign: "center", border: "1px solid var(--g300)", borderRadius: 6 }} />
+                      </div>
+                      <span style={{ fontSize: 13, color: "var(--g400)" }}>까지 접근 차단</span>
+                    </div>
+                    <p style={{ fontSize: 12.5, color: "var(--g400)", margin: 0 }}>{accessTimeOn ? "설정된 시간 동안 AI 서비스 접근이 차단됩니다." : "접근 제어 시간이 설정되지 않았습니다."}</p>
                   </div>
                 </div>}
               </div>

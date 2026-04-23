@@ -38,7 +38,10 @@ const LOGS: AuditLog[] = [
 
 export default function AuditLogPage() {
   const [search, setSearch] = useState("");
-  const filtered = LOGS.filter((l) => l.userName.includes(search) || l.action.includes(search) || l.userId.includes(search) || l.target.includes(search));
+  const filtered = LOGS.filter((l) => {
+    const q = search.toLowerCase();
+    return l.userName.toLowerCase().includes(q) || l.action.toLowerCase().includes(q) || l.userId.toLowerCase().includes(q) || l.target.toLowerCase().includes(q);
+  });
 
   return (
     <div className="ml-[210px]">
