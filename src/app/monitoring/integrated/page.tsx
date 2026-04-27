@@ -4,6 +4,7 @@ import React, { useState, type CSSProperties } from "react";
 import {
   ChevronRight, ChevronDown, Folder, FolderOpen, RefreshCw, X, Settings, Info,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 
 function InfoTip({ text }: { text: string }) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -29,6 +30,55 @@ interface OrgNode { id: string; name: string; ips?: string[]; children?: OrgNode
 function displayIps(ips: string[] | undefined): string | null {
   if (!ips || ips.length === 0) return null;
   return ips.length > 1 ? `${ips[0]} 외 ${ips.length - 1}` : ips[0];
+}
+
+function downloadUserReport(user: UserRow, dateFrom: string, dateTo: string) {
+  const wb = XLSX.utils.book_new();
+
+  /* 1. 사용자 정보 시트 */
+  const infoRows = [
+    ["사용자 명", user.userName || "-"],
+    ["IP", user.ip],
+    ["소속 그룹", user.group],
+    ["주 사용 AI 서비스", user.service],
+    ["AI 서비스 정책", user.privacyPolicy === "정책 A" ? "정책 A" : "정책 B"],
+    ["개인/민감정보 정책", user.privacyPolicy],
+    ["검사 제외 시간", user.excludeTime || "미설정"],
+    ["접근 제어 시간", user.accessControlTime || "미설정"],
+    ["조회 기간", `${dateFrom} ~ ${dateTo}`],
+    ["보고서 생성 일시", new Date().toISOString().slice(0, 19).replace("T", " ")],
+  ];
+  const wsInfo = XLSX.utils.aoa_to_sheet([["항목", "값"], ...infoRows]);
+  wsInfo["!cols"] = [{ wch: 22 }, { wch: 36 }];
+  XLSX.utils.book_append_sheet(wb, wsInfo, "사용자 정보");
+
+  /* 2. 처리 현황 요약 시트 */
+  const summary: (string | number)[][] = [
+    ["구분", "건수"],
+    ["총 프롬프트 처리 수", user.totalPrompt],
+    ["허용", user.allowCount],
+    ["개인정보 검출", user.detectCount],
+    ["차단", user.blockedCount],
+    ["마스킹", user.maskCount],
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summary);
+  wsSummary["!cols"] = [{ wch: 22 }, { wch: 14 }];
+  XLSX.utils.book_append_sheet(wb, wsSummary, "처리 현황 요약");
+
+  /* 3. AI 서비스별 상세 시트 */
+  const details = SVC_DETAIL[user.id] || [];
+  const detailRows: (string | number)[][] = [
+    ["AI 서비스", "총 처리", "검출", "허용", "차단", "마스킹"],
+    ...details.map((d) => [d.svc, d.total, d.detect, d.allow, d.block, d.mask]),
+    ["합계", user.totalPrompt, user.detectCount, user.allowCount, user.blockedCount, user.maskCount],
+  ];
+  const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
+  wsDetail["!cols"] = [{ wch: 14 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
+  XLSX.utils.book_append_sheet(wb, wsDetail, "AI 서비스별 상세");
+
+  const safeName = (user.userName && user.userName !== "-") ? user.userName : user.ip;
+  const fileDate = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `통합모니터링_${safeName}_${fileDate}.xlsx`);
 }
 
 interface UserRow {
@@ -216,6 +266,15 @@ export default function IntegratedMonitoringPage() {
   const [dateTo, setDateTo] = useState("2026-04-15");
   const [excludeTimeOn, setExcludeTimeOn] = useState(false);
   const [accessTimeOn, setAccessTimeOn] = useState(false);
+  const ALL_DAYS = ["월","화","수","목","금","토","일"];
+  const [excludeDays, setExcludeDays] = useState<Set<string>>(new Set(ALL_DAYS));
+  const [accessDays, setAccessDays] = useState<Set<string>>(new Set(ALL_DAYS));
+  const toggleDay = (set: Set<string>, setter: (s: Set<string>) => void, day: string) => {
+    const next = new Set(set);
+    if (day === "매일") { setter(next.size === 7 ? new Set() : new Set(ALL_DAYS)); return; }
+    if (next.has(day)) next.delete(day); else next.add(day);
+    setter(next);
+  };
   const [policyTab, setPolicyTab] = useState<string>(POLICY_TABS[0]);
   const [policyValues, setPolicyValues] = useState<Record<string, string>>({
     "개인/민감정보 정책": "정책 A",
@@ -402,14 +461,9 @@ export default function IntegratedMonitoringPage() {
               <div style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 16 }}>
                 {/* User info card */}
                 <div style={{ background: "var(--g50)", border: "1px solid var(--g200)", borderRadius: 8, padding: 16 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                    <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--g200)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 700, color: "var(--g500)" }}>
-                      {selectedUser.userName.charAt(0)}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: "var(--g800)" }}>{selectedUser.userName}</div>
-                      <div style={{ fontSize: 12, color: "var(--g400)", fontFamily: "monospace" }}>{selectedUser.ip}</div>
-                    </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "var(--g800)", fontFamily: "monospace" }}>{selectedUser.ip}</div>
+                    <div style={{ fontSize: 12, color: "var(--g400)" }}>{selectedUser.userName || "-"}</div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                     <div>
@@ -487,7 +541,7 @@ export default function IntegratedMonitoringPage() {
                 {/* 보고서 다운로드 */}
                 <div style={{ paddingTop: 4 }}>
                   <button style={{ width: "100%", height: 36, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 6, border: "1px solid var(--g300)", background: "#fff", fontSize: 13, fontWeight: 500, color: "var(--g600)", cursor: "pointer" }}
-                    onClick={() => alert(`${selectedUser.userName} 보고서 다운로드`)}>
+                    onClick={() => downloadUserReport(selectedUser, dateFrom, dateTo)}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     보고서 다운로드
                   </button>
@@ -575,6 +629,20 @@ export default function IntegratedMonitoringPage() {
                   </div>
                   <div style={{ padding: "18px 18px", display: "flex", flexDirection: "column", gap: 16, opacity: excludeTimeOn ? 1 : 0.4, pointerEvents: excludeTimeOn ? "auto" : "none", transition: "opacity .15s" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <span style={{ fontSize: 13, color: "var(--g500)", width: 70, flexShrink: 0 }}>적용 요일</span>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {(["매일", ...ALL_DAYS]).map((d) => {
+                          const active = d === "매일" ? excludeDays.size === 7 : excludeDays.has(d);
+                          return (
+                            <button key={d} type="button" onClick={() => toggleDay(excludeDays, setExcludeDays, d)}
+                              style={{ minWidth: d === "매일" ? 44 : 30, height: 26, padding: "0 8px", fontSize: 12, fontWeight: active ? 600 : 500, borderRadius: 4, border: active ? "1px solid var(--or)" : "1px solid var(--g300)", background: active ? "var(--or)" : "#fff", color: active ? "#fff" : "var(--g600)", cursor: "pointer", transition: "all .12s" }}>
+                              {d}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                       <span style={{ fontSize: 13, color: "var(--g500)", width: 70, flexShrink: 0 }}>시작 시간</span>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <select style={{ ...selectS, width: 70 }}><option>오전</option><option>오후</option></select>
@@ -590,7 +658,7 @@ export default function IntegratedMonitoringPage() {
                       </div>
                       <span style={{ fontSize: 13, color: "var(--g400)" }}>까지 정책 미적용</span>
                     </div>
-                    <p style={{ fontSize: 12.5, color: "var(--g400)", margin: 0 }}>{excludeTimeOn ? "설정된 시간 동안 정책이 미적용됩니다." : "미적용 시간이 설정되지 않았습니다."}</p>
+                    <p style={{ fontSize: 12.5, color: "var(--g400)", margin: 0 }}>{excludeTimeOn ? `설정된 ${excludeDays.size === 7 ? "매일" : Array.from(excludeDays).filter(d => ALL_DAYS.includes(d)).sort((a,b) => ALL_DAYS.indexOf(a) - ALL_DAYS.indexOf(b)).join("·") || "요일 없음"} 시간 동안 정책이 미적용됩니다.` : "미적용 시간이 설정되지 않았습니다."}</p>
                   </div>
                 </div>}
 
@@ -603,6 +671,20 @@ export default function IntegratedMonitoringPage() {
                     </span>
                   </div>
                   <div style={{ padding: "18px 18px", display: "flex", flexDirection: "column", gap: 16, opacity: accessTimeOn ? 1 : 0.4, pointerEvents: accessTimeOn ? "auto" : "none", transition: "opacity .15s" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <span style={{ fontSize: 13, color: "var(--g500)", width: 70, flexShrink: 0 }}>적용 요일</span>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {(["매일", ...ALL_DAYS]).map((d) => {
+                          const active = d === "매일" ? accessDays.size === 7 : accessDays.has(d);
+                          return (
+                            <button key={d} type="button" onClick={() => toggleDay(accessDays, setAccessDays, d)}
+                              style={{ minWidth: d === "매일" ? 44 : 30, height: 26, padding: "0 8px", fontSize: 12, fontWeight: active ? 600 : 500, borderRadius: 4, border: active ? "1px solid var(--or)" : "1px solid var(--g300)", background: active ? "var(--or)" : "#fff", color: active ? "#fff" : "var(--g600)", cursor: "pointer", transition: "all .12s" }}>
+                              {d}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                       <span style={{ fontSize: 13, color: "var(--g500)", width: 70, flexShrink: 0 }}>시작 시간</span>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -619,7 +701,7 @@ export default function IntegratedMonitoringPage() {
                       </div>
                       <span style={{ fontSize: 13, color: "var(--g400)" }}>까지 접근 차단</span>
                     </div>
-                    <p style={{ fontSize: 12.5, color: "var(--g400)", margin: 0 }}>{accessTimeOn ? "설정된 시간 동안 AI 서비스 접근이 차단됩니다." : "접근 제어 시간이 설정되지 않았습니다."}</p>
+                    <p style={{ fontSize: 12.5, color: "var(--g400)", margin: 0 }}>{accessTimeOn ? `설정된 ${accessDays.size === 7 ? "매일" : Array.from(accessDays).filter(d => ALL_DAYS.includes(d)).sort((a,b) => ALL_DAYS.indexOf(a) - ALL_DAYS.indexOf(b)).join("·") || "요일 없음"} 시간 동안 AI 서비스 접근이 차단됩니다.` : "접근 제어 시간이 설정되지 않았습니다."}</p>
                   </div>
                 </div>}
               </div>
